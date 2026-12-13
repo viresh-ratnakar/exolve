@@ -2,7 +2,7 @@
 
 ## An Easily Configurable Interactive Crossword Solver
 
-### Version: Exolve v1.74.9, November 22, 2026
+### Version: Exolve v1.74.10, December 9, 2026
 
 Exolve can help you create online interactively solvable crosswords (simple
 ones with blocks and/or bars as well as those that are jumbles or are
@@ -1700,7 +1700,8 @@ The list of currently supported options is as follows:
   - There are shaped cells.
   - It's a 3d grid.
   You can use the `scale-up-grid:always` option to try scaling even in the above
-  cases (but do verify that the behaviour looks OK). If you prefer not scaling up
+  cases—except for "temp" puzzles (such as in Exet), which are never scaled up
+  (do verify that the behaviour looks OK). If you prefer not scaling up
   at all, then use the `scale-up-grid:never` option.
 - **`extra-space-on-top:<N>`** Add N extra pixels space above the panel
   containing the grid and the clues (and below the title/preamble part).

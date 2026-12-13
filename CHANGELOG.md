@@ -1,5 +1,16 @@
 # Changelog
 
+### Minor unnumbered tweak
+
+- Do not scale up the grid for "temp" puzzles (such as in Exet) even when
+  `exolve-option: scale-up-grid:always` is set.
+
+### Minor Version: Exolve v1.74.10: December 9, 2026
+
+- Defer `URL.revokeObjectURL()` in `fileDownload()` with a short timeout
+  instead of revoking synchronously right after `a.click()`, avoiding a race
+  in some browsers that can produce 0-byte or failed downloads.
+
 ### Minor Version: Exolve v1.74.9: November 22, 2026
 
 - Some minor tweaks after applying PRs with ipuz bug-fixes.

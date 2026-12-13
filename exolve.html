@@ -132,7 +132,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.74.9, November 22, 2026';
+  this.VERSION = 'Exolve v1.74.10, December 9, 2026';
   this.id = '';
 
   /**
@@ -6393,10 +6393,11 @@ Exolve.prototype.computeGridSize = function() {
    * - There are shaped cells.
    * - It's a 3d grid.
    */
-  if ((this.scaleUpGrid == 'always') ||
-      (this.scaleUpGrid != 'never' && this.notTemp && !this.customizer &&
-       this.layers3d == 1 && (this.offsetLeft == 0) && (this.shapedCells.length == 0) &&
-       !this.boxWHGiven)) {
+  if (this.notTemp &&
+      ((this.scaleUpGrid == 'always') ||
+       (this.scaleUpGrid != 'never' && !this.customizer &&
+        this.layers3d == 1 && (this.offsetLeft == 0) &&
+        (this.shapedCells.length == 0) && !this.boxWHGiven))) {
     const maybeWideGridPx = Math.floor(this.viewportWidthUsable * 2 / 5);
     if (maybeWideGridPx > 0) {
       const altDim = Math.min(this.MAX_CELL_DIM,
@@ -11637,13 +11638,14 @@ Exolve.prototype.fileDownload = function(data, contentType, fileName) {
   const blob = new Blob([data], {type: contentType});
 
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  a.href = url;
   a.download = fileName;
 
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 Exolve.prototype.saveGridSvgFile = function(fname) {
