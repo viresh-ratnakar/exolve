@@ -813,21 +813,39 @@ a.xlv-link:hover {
   overflow: auto;
   position: relative;
 }
-.xlv-print-html-close {
+.xlv-print-html-actions {
   position: sticky;
   top: 0;
-  float: right;
+  height: 0;
+  overflow: visible;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 1;
+}
+.xlv-print-html-copy,
+.xlv-print-html-close {
+  pointer-events: auto;
   font-size: 20px;
   line-height: 1;
+  height: 28px;
   padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   background: white;
   color: #444;
   border: 1px solid #ccc;
   border-radius: 4px;
   user-select: none;
-  z-index: 1;
 }
+.xlv-print-html-copy {
+  font-size: 16px;
+}
+.xlv-print-html-copy:hover,
 .xlv-print-html-close:hover {
   background: #eee;
   color: black;

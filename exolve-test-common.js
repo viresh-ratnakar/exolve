@@ -358,6 +358,19 @@
             rec.check(!!(clonedPc1.compareDocumentPosition(clonedClues) & Node.DOCUMENT_POSITION_FOLLOWING),
               'print HTML modal keeps clue columns in natural DOM order (Col 1 before last col)');
           }
+          // Copy button sits to the left of Close button, outside clonedFrame, and selects/copies clonedFrame
+          const copyBtn = modal.querySelector('.xlv-print-html-copy');
+          const closeBtn = modal.querySelector('.xlv-print-html-close');
+          rec.check(!!copyBtn && !!closeBtn &&
+            !clonedFrame.contains(copyBtn) &&
+            !!(copyBtn.compareDocumentPosition(closeBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+            'print HTML modal has copy button to the left of close button, outside cloned content');
+          if (copyBtn) {
+            copyBtn.click();
+            const copySel = window.getSelection();
+            rec.check(!copySel || copySel.rangeCount == 0,
+              'copy button clears selection after copying');
+          }
           // Ctrl-A selects only the cloned print frame, not the underlying page
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
           const sel = window.getSelection();

@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.75.1, December 20, 2026';
+  this.VERSION = 'Exolve v1.75.2, December 20, 2026';
   this.id = '';
 
   /**
@@ -10701,6 +10701,57 @@ Exolve.prototype.printCrosswordAsHtml = function() {
     const panel = document.createElement('div');
     panel.className = 'xlv-print-html-panel';
 
+    const selectClone = () => {
+      const range = document.createRange();
+      range.selectNodeContents(clone);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    };
+
+    const actions = document.createElement('div');
+    actions.className = 'xlv-print-html-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'xlv-print-html-copy';
+    copyBtn.type = 'button';
+    copyBtn.title = 'Copy to clipboard';
+    copyBtn.innerHTML = '&#128203;';
+    copyBtn.addEventListener('click', () => {
+      selectClone();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (err) {
+        ok = false;
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      const showFeedback = (copied) => {
+        if (copied) {
+          clone.style.opacity = '0.4';
+          setTimeout(() => {
+            clone.style.opacity = '1';
+          }, 300);
+          copyBtn.innerHTML = '&#10003;';
+          copyBtn.title = 'Copied!';
+          setTimeout(() => {
+            copyBtn.innerHTML = '&#128203;';
+            copyBtn.title = 'Copy to clipboard';
+          }, 1500);
+        }
+      };
+      if (ok) {
+        showFeedback(true);
+      } else if (navigator.clipboard && navigator.clipboard.write &&
+                 typeof ClipboardItem != 'undefined') {
+        navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([clone.outerHTML], {type: 'text/html'}),
+          'text/plain': new Blob([clone.innerText], {type: 'text/plain'}),
+        })]).then(() => showFeedback(true), () => {});
+      }
+    });
+
     const closeBtn = document.createElement('button');
     closeBtn.className = 'xlv-print-html-close';
     closeBtn.type = 'button';
@@ -10708,7 +10759,9 @@ Exolve.prototype.printCrosswordAsHtml = function() {
     closeBtn.innerHTML = '&times;';
     closeBtn.addEventListener('click', this.closePrintHtmlModal.bind(this));
 
-    panel.appendChild(closeBtn);
+    actions.appendChild(copyBtn);
+    actions.appendChild(closeBtn);
+    panel.appendChild(actions);
     panel.appendChild(clone);
     modal.appendChild(panel);
 
@@ -10727,11 +10780,7 @@ Exolve.prototype.printCrosswordAsHtml = function() {
                  e.key.toLowerCase() === 'a') {
         e.preventDefault();
         e.stopPropagation();
-        const range = document.createRange();
-        range.selectNodeContents(clone);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
+        selectClone();
       }
     };
     document.addEventListener('keydown', this.printHtmlKeyHandler, true);
