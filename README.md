@@ -2,7 +2,7 @@
 
 ## An Easily Configurable Interactive Crossword Solver
 
-### Version: Exolve v1.74.10, December 9, 2026
+### Version: Exolve v1.74.11, December 19, 2026
 
 Exolve can help you create online interactively solvable crosswords (simple
 ones with blocks and/or bars as well as those that are jumbles or are
@@ -73,9 +73,22 @@ format documentation). The setter has the option to provide solutions (as in the
 example above), or to just use 0 to indicate a cell that needs to be filled
 (i.e., is a part of a "light," in crossword terms).
 
-A whole suite of test-\*.html files is also available in this directory. I use
-them to test new releases, but you can use them to see examples of usage of most
-Exolve features.
+### Testing
+
+A whole suite of `test-*.html` files is also available in this directory. They
+serve both as release tests and as working examples of most Exolve features.
+
+To run the entire automated test suite at once, open
+**[exolve-test-all.html](exolve-test-all.html)** (append `?autorun` to start
+immediately). Each `test-*.html` page includes
+[exolve-test-common.js](exolve-test-common.js) (a no-op unless `?autorun` is
+present), runs in an isolated iframe with an in-memory `localStorage` (leaving
+your saved puzzle states untouched), and reports results via `postMessage`.
+It verifies there are no load/runtime errors and exercises core Exolve
+functionality (navigation, typing, state save/restore, reveal/check/clear,
+ninas, print layout and anno modes, plus feature-specific checks). When served
+over HTTP, it also runs an `exolve.html sync` check verifying that
+`exolve.html` matches `exolve-m.{js,css}`.
 
 ## Controls
 The basic control is to click on a cell and enter a letter in it. If a cell
@@ -3166,8 +3179,9 @@ The following table shows the various levels of printing verbosity:
 | Anno printing mode               | Printed clue |
 |----------------------------------|--------------|
 | Clue + solution + anno (default) | 28 Replace bottles containing <b><u>questionable medicine</u></b> (7) PLACEBO. Hidden answer {... containing}: (-re)PLACE BO(-ttles). |
-| Solution + anno + def | 28 PLACEBO. Hidden answer {... containing}: (-re)PLACE BO(-ttles). <b><u>questionable medicine</u></b> |
+| Solution + anno + def | 28 PLACEBO. Hidden answer {... containing}: (-re)PLACE BO(-ttles). <b><u>questionable medicine</u></b>. |
 | Solution + anno | 28 PLACEBO. Hidden answer {... containing}: (-re)PLACE BO(-ttles). |
+| Solution + concise anno + def | 28 PLACEBO. Hidden answer: (-re)PLACE BO(-ttles). <b><u>questionable medicine</u></b>. |
 | Solution + concise anno | 28 PLACEBO. Hidden answer: (-re)PLACE BO(-ttles). |
 | Concise anno | 28 Hidden answer: (-re)PLACE BO(-ttles). |
 

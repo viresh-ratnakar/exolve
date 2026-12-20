@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.74.10, December 9, 2026';
+  this.VERSION = 'Exolve v1.74.11, December 19, 2026';
   this.id = '';
 
   /**
@@ -1084,8 +1084,9 @@ Exolve.prototype.init = function() {
                       <option value="0">Clue + solution + anno</option>
                       <option value="1">Solution + anno + def</option>
                       <option value="2">Solution + anno</option>
-                      <option value="3">Solution + concise anno</option>
-                      <option value="4">Concise anno</option>
+                      <option value="3">Solution + concise anno + def</option>
+                      <option value="4">Solution + concise anno</option>
+                      <option value="5">Concise anno</option>
                     </select>
                   </div>
                   <div>
@@ -10943,6 +10944,9 @@ Exolve.prototype.preprint = function(settings) {
     this.changeBG('url(#shading)');
   }
   if (settings.annoMode > 0) {
+    const showDef = (settings.annoMode == 1 || settings.annoMode == 3);
+    const conciseAnno = (settings.annoMode >= 3);
+    const hideSolution = (settings.annoMode == 5);
     /** Swap anno and clue */
     for (const ci in this.clues) {
       const clue = this.clues[ci];
@@ -10966,33 +10970,44 @@ Exolve.prototype.preprint = function(settings) {
         annoText.insertAdjacentElement('afterbegin', fakeAnno);
         this.printingChanges.extras.push(fakeAnno);
       }
+      if (showDef) {
+        const defs = clueText.getElementsByClassName('xlv-definition');
+        for (const def of defs) {
+          if (!/[.?!]$/.test(def.textContent.trim())) {
+            const period = document.createElement('span');
+            period.textContent = '.';
+            def.insertAdjacentElement('afterend', period);
+            this.printingChanges.extras.push(period);
+          }
+        }
+      }
     }
     const customStyles = document.createElement('style');
     let css = `
     #${this.prefix}-frame .xlv-clue-text-raw {
       display: none;
     }`
-    if (settings.annoMode > 1) {
+    if (showDef) {
+      css += `
+      #${this.prefix}-frame .xlv-definition {
+        margin-left: 0.5em;
+      }`
+    } else {
       css += `
       #${this.prefix}-frame .xlv-definition {
         display: none;
       }`
-      if (settings.annoMode > 2) {
-        css += `
-        #${this.prefix}-frame .xlv-anno-details {
-          display: none;
-        }`
-        if (settings.annoMode > 3) {
-          css += `
-          #${this.prefix}-frame .xlv-solution {
-            display: none;
-          }`
-        }
-      }
-    } else {
+    }
+    if (conciseAnno) {
       css += `
-      #${this.prefix}-frame .xlv-definition {
-        margin-left: 0.5em;
+      #${this.prefix}-frame .xlv-anno-details {
+        display: none;
+      }`
+    }
+    if (hideSolution) {
+      css += `
+      #${this.prefix}-frame .xlv-solution {
+        display: none;
       }`
     }
     customStyles.insertAdjacentHTML('beforeend', css);

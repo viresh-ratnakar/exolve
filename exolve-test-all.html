@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Exolve Tests: run everything</title>
+<style>
+  body { font-family: sans-serif; margin: 12px 20px; max-width: 1150px; }
+  h2 { margin-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th, td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef; }
+  .st-pending { color: #777; }
+  .st-running { color: #06c; font-weight: bold; }
+  .st-pass { color: #080; font-weight: bold; }
+  .st-fail { color: #c00; font-weight: bold; }
+  .st-timeout { color: #c60; font-weight: bold; }
+  .detail { font-family: monospace; font-size: 12px; margin: 4px 0 0 0; padding-left: 16px; }
+  /* Invisible but still "on screen" (browsers may throttle offscreen frames). */
+  #frame-box.hidden { position: fixed; left: 0; top: 0; width: 1200px; height: 900px;
+                      opacity: 0; pointer-events: none; z-index: -1; }
+  #frame-box.shown { margin-top: 12px; border: 2px solid #99c; }
+  .page-frame { width: 100%; height: 100%; border: 0; }
+  #frame-box.shown .page-frame { height: 70vh; }
+  code { background: #f3f3f3; padding: 0 3px; }
+</style>
+</head>
+<body>
+<h2>Exolve tests: run everything</h2>
+<p>
+  Runs each <code>test-*.html</code> page in a frame (with <code>?autorun</code>) and collects
+  the results here via <code>postMessage</code>, which works for both <code>http://</code> and
+  <code>file://</code> pages. Every test page uses an in-memory <code>localStorage</code> during
+  <code>?autorun</code>, so your real saved puzzle states are not touched. (The
+  <code>exolve.html sync</code> check requires HTTP to <code>fetch()</code> the source files.)
+  Add <code>?autorun</code> to this page's URL to start the run on load.
+</p>
+<p>
+  <button id="run-all">Run all tests</button>
+  <button id="stop" disabled>Stop</button>
+  <label style="margin-left:12px">
+    <input type="checkbox" id="show"/> show the page being tested
+  </label>
+  <span id="overall" style="margin-left:12px"></span>
+</p>
+
+<table>
+  <thead><tr><th>Test page</th><th>What it covers</th><th>Status</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<div id="frame-box" class="hidden"></div>
+
+<script>
+const TESTS = [
+  {name: 'exolve.html sync', url: 'exolve.html',
+   desc: 'Verifies exolve.html matches exolve-m.js and exolve-m.css (except top comment)',
+   customRunner: runExolveHtmlSyncCheck},
+  {name: 'Basic (solved)', url: 'test-basic-solved.html',
+   desc: 'Basic grid with bars, annos, defs, explanations, all 6 print-anno modes'},
+  {name: 'Basic (unsolved)', url: 'test-basic-unsolved.html',
+   desc: 'Basic unsolved grid, entry, navigation, save/restore, print'},
+  {name: '15x15 (unsolved)', url: 'test-15x15-unsolved.html',
+   desc: 'Full 15x15 unsolved grid with concise clues and hoverpics'},
+  {name: 'Gussalufz 12/2019', url: 'test-gussalufz-12-2019.html',
+   desc: 'Full 15x15 cryptic via createPuzzle(), defs, annos, ninas, all print-anno modes'},
+  {name: '3D', url: 'test-3d.html',
+   desc: 'Multi-layer 3D crossword grid and clues'},
+  {name: '3D (small)', url: 'test-3d-small.html',
+   desc: 'Small 3D crossword'},
+  {name: '3D (snake)', url: 'test-3d-snake.html',
+   desc: '3D crossword with snaking entries'},
+  {name: '4D (solved)', url: 'test-4d-solved.html',
+   desc: '4-direction crossword (Across, Down, Hopping Across/Down) with solutions'},
+  {name: 'Alternatives', url: 'test-alternatives.html',
+   desc: 'Independent and coupled exolve-alternatives checking'},
+  {name: 'Big grid', url: 'test-big-grid.html',
+   desc: 'Large grid rendering and print layout'},
+  {name: 'Cell decorators', url: 'test-cell-decorators.html',
+   desc: 'Custom SVG cell decorators with $-substitutions'},
+  {name: 'Color scheme', url: 'test-color-scheme.html',
+   desc: 'Custom color-scheme options'},
+  {name: 'Columnar', url: 'test-columnar.html',
+   desc: 'Columnar clues layout and concise clues'},
+  {name: 'Completion notice', url: 'test-completion-notice.html',
+   desc: 'Two puzzles and exolve completion event/alert'},
+  {name: 'Customize puzzle', url: 'test-customize-puzzle.html',
+   desc: 'customizeExolve() hook'},
+  {name: 'Deleted clues (solved)', url: 'test-deleted-clues-solved.html',
+   desc: 'Programmatically deleting clues via customizeExolve()'},
+  {name: 'Diagramless (solved)', url: 'test-diagramless-solved.html',
+   desc: 'Diagramless grid with solutions'},
+  {name: 'Diagramless (unsolved)', url: 'test-diagramless-unsolved.html',
+   desc: 'Diagramless grid without solutions'},
+  {name: 'Diagramless bars (solved)', url: 'test-diagramless-bars-solved.html',
+   desc: 'Diagramless grid with bars and solutions'},
+  {name: 'Diagramless bars (unsolved)', url: 'test-diagramless-bars-unsolved.html',
+   desc: 'Diagramless grid with bars, unsolved'},
+  {name: 'Exolve div', url: 'test-exolve-div.html',
+   desc: 'Rendering into an explicit #exolve container div'},
+  {name: 'Farrell quantum', url: 'test-farrell-quantum.html',
+   desc: 'Quantum/Schrodinger puzzle features'},
+  {name: 'Hindi', url: 'test-hindi.html',
+   desc: 'Devanagari (multi-code-point) language support'},
+  {name: 'iPUZ (solved)', url: 'test-ipuz-solved.html',
+   desc: 'exolveFromIpuz() with circles, explanations, and solutions'},
+  {name: 'iPUZ (unsolved)', url: 'test-ipuz-unsolved.html',
+   desc: 'exolveFromIpuz() without solutions'},
+  {name: 'Jigsaw (solved)', url: 'test-jigsaw-solved.html',
+   desc: 'Jigsaw/nodir clues with solutions'},
+  {name: 'Jigsaw (unsolved)', url: 'test-jigsaw-unsolved.html',
+   desc: 'Jigsaw/nodir clues without solutions'},
+  {name: 'Linked (solved)', url: 'test-linked-solved.html',
+   desc: 'Multi-part linked clues with solutions'},
+  {name: 'Linked (unsolved)', url: 'test-linked-unsolved.html',
+   desc: 'Multi-part linked clues without solutions'},
+  {name: 'Mixed (solved)', url: 'test-mixed-solved.html',
+   desc: 'Mixed bars, blocks, circles, nodir clues via new Exolve()'},
+  {name: 'Ninas & colours', url: 'test-ninas-colours.html',
+   desc: 'Nina cells, inline nina spans, and cell colours'},
+  {name: 'No clues', url: 'test-no-clues.html',
+   desc: 'Grid-only puzzle with no clues'},
+  {name: 'Non-numeric', url: 'test-nonnum.html',
+   desc: 'Non-numeric clue labels'},
+  {name: 'Numeric', url: 'test-numeric.html',
+   desc: 'Numeric puzzle (digits in grid)'},
+  {name: 'Oblongs', url: 'test-oblongs.html',
+   desc: 'Two non-square/oblong cell grids'},
+  {name: 'Override number', url: 'test-override-number.html',
+   desc: 'Custom overridden clue numbering'},
+  {name: 'Partial (solved)', url: 'test-partial-solved.html',
+   desc: 'Partially solved grid'},
+  {name: 'Print only crossword', url: 'test-print-only-crossword.html',
+   desc: 'Surrounding page content hidden during print-only-crossword'},
+  {name: 'Questions', url: 'test-questions.html',
+   desc: 'exolve-question inputs, hints, lowercase-ok, and submit'},
+  {name: 'Rebus', url: 'test-rebus.html',
+   desc: 'Multi-letter rebus cells'},
+  {name: 'Russian', url: 'test-russian.html',
+   desc: 'Cyrillic language support'},
+  {name: 'Scroll', url: 'test-scroll.html',
+   desc: 'Scrollable clues layout'},
+  {name: 'Shaped cells', url: 'test-shaped-cells.html',
+   desc: 'Three puzzles with custom SVG shaped cells'},
+  {name: 'Cell-level buttons', url: 'test-show-cell-level-buttons.html',
+   desc: 'show-cell-level-buttons option'},
+  {name: 'Skipped numbers', url: 'test-skipped-numbers.html',
+   desc: 'Two puzzles with skipped clue numbers'},
+  {name: 'State-based display', url: 'test-state-based-display.html',
+   desc: 'Dynamic display changes based on puzzle state'},
+  {name: 'Swedish', url: 'test-swedish.html',
+   desc: 'Swedish alphabet support'},
+  {name: 'Two puzzles', url: 'test-two-puzzles.html',
+   desc: 'Two independent puzzles on the same page'},
+  {name: 'Warnings', url: 'test-warnings.html',
+   desc: 'Intentional enum mismatch warning shown in .xlv-warnings'},
+];
+
+const PAGE_TIMEOUT_MS = 30000;
+const state = TESTS.map(() => ({status: 'pending', pass: 0, fail: 0, info: 0, failures: [], infos: []}));
+let stopRequested = false;
+let running = false;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function runUrl(t) {
+  return t.url + (t.url.indexOf('?') >= 0 ? '&' : '?') + 'autorun';
+}
+
+function firstDiffLine(a, b) {
+  const la = a.split('\n');
+  const lb = b.split('\n');
+  const n = Math.max(la.length, lb.length);
+  for (let i = 0; i < n; i++) {
+    if (la[i] !== lb[i]) {
+      return `line ${i + 1}: expected ${JSON.stringify(la[i])} vs got ${JSON.stringify(lb[i])}`;
+    }
+  }
+  return null;
+}
+
+/** Verifies that exolve.html embeds exact copies of exolve-m.js and exolve-m.css (sans top comment). */
+async function runExolveHtmlSyncCheck(s) {
+  const check = (cond, msg) => {
+    if (cond) s.pass++;
+    else { s.fail++; s.failures.push(msg); }
+  };
+  if (window.location.protocol == 'file:') {
+    s.info++;
+    s.infos.push('skipped on file:// (serve over HTTP to run exolve.html sync check)');
+    return;
+  }
+  const [htmlResp, jsResp, cssResp] = await Promise.all([
+    fetch('exolve.html', {cache: 'no-store'}),
+    fetch('exolve-m.js', {cache: 'no-store'}),
+    fetch('exolve-m.css', {cache: 'no-store'}),
+  ]);
+  check(htmlResp.ok && jsResp.ok && cssResp.ok,
+    'fetched exolve.html, exolve-m.js, and exolve-m.css');
+  if (!htmlResp.ok || !jsResp.ok || !cssResp.ok) return;
+
+  const [html, js, css] = await Promise.all([
+    htmlResp.text(), jsResp.text(), cssResp.text()
+  ]);
+
+  const scriptMatch = html.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
+  check(!!scriptMatch, 'found <script> block in exolve.html');
+  if (scriptMatch) {
+    const htmlJs = scriptMatch[1]
+      .replace(/^\s*const\s+puzzleText\s*=\s*`[\s\S]*?`;\s*/, '')
+      .trim();
+    const expectedJs = js.replace(/^\/\*[\s\S]*?\*\/\s*/, '').trim();
+    const jsDiff = firstDiffLine(expectedJs, htmlJs);
+    check(jsDiff === null,
+      `exolve.html <script> matches exolve-m.js (${jsDiff})`);
+  }
+
+  const styleMatches = Array.from(html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi));
+  check(styleMatches.length > 0, 'found <style> block in exolve.html');
+  if (styleMatches.length > 0) {
+    const htmlCss = styleMatches[styleMatches.length - 1][1].trim();
+    const expectedCss = css.replace(/^\/\*[\s\S]*?\*\/\s*/, '').trim();
+    const cssDiff = firstDiffLine(expectedCss, htmlCss);
+    check(cssDiff === null,
+      `exolve.html <style> matches exolve-m.css (${cssDiff})`);
+  }
+}
+
+function render() {
+  let html = '';
+  let totalPass = 0, totalFail = 0, pages = 0, failedPages = 0;
+  TESTS.forEach((t, i) => {
+    const s = state[i];
+    let label = s.status;
+    if (s.status == 'done') {
+      label = s.fail ? `FAILED: ${s.pass} passed, ${s.fail} failed` : `passed (${s.pass} checks)`;
+      pages++;
+      totalPass += s.pass;
+      totalFail += s.fail;
+      if (s.fail) failedPages++;
+    } else if (s.status == 'timeout') {
+      label = `no report within ${PAGE_TIMEOUT_MS / 1000}s`;
+      failedPages++;
+    }
+    const cls = s.status == 'done' ? (s.fail ? 'st-fail' : 'st-pass') : 'st-' + s.status;
+    let detail = '';
+    if (s.failures.length || s.infos.length) {
+      detail = '<ul class="detail">' +
+        s.failures.map(f => `<li style="color:#c00"><b>FAIL</b> ${esc(f)}</li>`).join('') +
+        s.infos.map(f => `<li style="color:#06c"><b>info</b> ${esc(f)}</li>`).join('') + '</ul>';
+    }
+    html += `<tr><td><a href="${t.url}">${esc(t.name)}</a></td><td>${esc(t.desc)}</td>` +
+      `<td class="${cls}">${esc(label)}${detail}</td>` +
+      `<td><button data-i="${i}" ${running ? 'disabled' : ''}>Run</button></td></tr>`;
+  });
+  $('rows').innerHTML = html;
+  for (const b of $('rows').getElementsByTagName('button')) {
+    b.onclick = () => runSelected([parseInt(b.dataset.i)]);
+  }
+  const ran = state.filter(s => s.status == 'done' || s.status == 'timeout').length;
+  $('overall').innerHTML = ran == 0 ? '' :
+    `<b class="${failedPages ? 'st-fail' : 'st-pass'}">${totalPass} checks passed, ${totalFail} failed ` +
+    `(${ran} of ${TESTS.length} pages run${failedPages ? ', ' + failedPages + ' with problems' : ''})</b>`;
+}
+
+/** Runs one page in the frame; resolves when it reports via postMessage (or times out). */
+async function runOne(i) {
+  const t = TESTS[i];
+  const s = state[i];
+  Object.assign(s, {status: 'running', pass: 0, fail: 0, info: 0, failures: [], infos: []});
+  render();
+
+  if (t.customRunner) {
+    try {
+      await t.customRunner(s);
+    } catch (err) {
+      s.fail++;
+      s.failures.push(`exception: ${err && err.stack ? err.stack : err}`);
+    }
+    s.status = 'done';
+    return;
+  }
+
+  const frame = document.createElement('iframe');
+  frame.className = 'page-frame';
+  frame.title = 'page under test: ' + t.name;
+  $('frame-box').innerHTML = '';
+  $('frame-box').appendChild(frame);
+
+  await new Promise((resolve) => {
+    let timer = null;
+    const finish = () => {
+      window.removeEventListener('message', onMessage);
+      clearTimeout(timer);
+      frame.remove();
+      resolve();
+    };
+    const onMessage = (e) => {
+      const d = e.data;
+      if (!d || d.source != 'exolve-test' || d.page != t.url) return;
+      s.status = 'done';
+      s.pass = d.pass || 0;
+      s.fail = d.fail || 0;
+      s.info = d.info || 0;
+      s.failures = d.failures || [];
+      s.infos = d.infos || [];
+      finish();
+    };
+    window.addEventListener('message', onMessage);
+    timer = setTimeout(() => { s.status = 'timeout'; finish(); }, PAGE_TIMEOUT_MS);
+    $('stop').onclick = () => { stopRequested = true; s.status = 'pending'; finish(); };
+    frame.src = runUrl(t);
+  });
+}
+
+async function runSelected(indices) {
+  if (running) return;
+  running = true;
+  stopRequested = false;
+  $('run-all').disabled = true;
+  $('stop').disabled = false;
+  window.ExolveTestAll.done = false;
+  for (const i of indices) {
+    if (stopRequested) break;
+    await runOne(i);
+    render();
+  }
+  running = false;
+  $('run-all').disabled = false;
+  $('stop').disabled = true;
+  render();
+  window.ExolveTestAll.done = true;
+}
+
+/** Handle for scripts/headless drivers: state per page, and a done flag. */
+window.ExolveTestAll = {
+  state: state,
+  tests: TESTS,
+  done: false,
+  runAll: () => runSelected(TESTS.map((t, i) => i)),
+};
+
+$('run-all').onclick = () => window.ExolveTestAll.runAll();
+$('show').onchange = () => {
+  $('frame-box').className = $('show').checked ? 'shown' : 'hidden';
+};
+render();
+if (new URLSearchParams(window.location.search).has('autorun')) {
+  window.ExolveTestAll.runAll();
+}
+</script>
+</body>
+</html>

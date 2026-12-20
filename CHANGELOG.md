@@ -1,5 +1,20 @@
 # Changelog
 
+### Minor Version: Exolve v1.74.11: December 19, 2026
+
+- Add "Solution + concise anno + def" option to the anno printing mode menu.
+- Add a trailing period after the definition in both "Solution + anno + def"
+  and "Solution + concise anno + def" printing modes.
+- Add `exolve-test-all.html` and `exolve-test-common.js` to run all
+  `test-*.html` pages in isolated iframes (via `?autorun` + `postMessage`,
+  working over both `file://` and `http://`) with automated checks covering
+  navigation, typing, state save/restore, reveal/check/clear, ninas, print
+  layout and anno modes, and feature-specific assertions, plus an HTTP
+  sync check verifying that `exolve.html` matches `exolve-m.{js,css}` (except
+  the top comment).
+- Sync 4 drifted CSS rules in `exolve.html` with `exolve-m.css` (from v1.74.6).
+- Remove stale `?v...` cache-busting query parameters from `test-*.html` files.
+
 ### Minor unnumbered tweak
 
 - Do not scale up the grid for "temp" puzzles (such as in Exet) even when
