@@ -132,7 +132,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.75, December 19, 2026';
+  this.VERSION = 'Exolve v1.75.1, December 20, 2026';
   this.id = '';
 
   /**
@@ -10536,6 +10536,107 @@ Exolve.prototype.svgToPngDataUrl = function(svgString, width, height) {
     .then((canvas) => canvas.toDataURL('image/png'));
 }
 
+Exolve.prototype.convertPrintHtmlToTableLayout = function(
+    clone, newPrefixDash, printGridColumns) {
+  const gridAndClues = clone.querySelector('#' + newPrefixDash + 'grid-and-clues');
+  const printedClues1 = clone.querySelector('#' + newPrefixDash + 'printed-clues-1');
+  if (!gridAndClues || !printedClues1) {
+    return;
+  }
+  const printedClues2 = clone.querySelector('#' + newPrefixDash + 'printed-clues-2');
+  const gridPanel = clone.querySelector('#' + newPrefixDash + 'grid-panel');
+  const cluesContainer = clone.querySelector('#' + newPrefixDash + 'clues');
+
+  const COL_SEP = 16;
+  const makeTable = (widthPx) => {
+    const tbl = document.createElement('table');
+    tbl.setAttribute('cellpadding', '0');
+    tbl.setAttribute('cellspacing', '0');
+    tbl.setAttribute('border', '0');
+    tbl.style.borderCollapse = 'collapse';
+    tbl.style.border = 'none';
+    tbl.style.tableLayout = 'fixed';
+    tbl.style.width = widthPx + 'px';
+    const tr = document.createElement('tr');
+    tbl.appendChild(tr);
+    return {tbl, tr};
+  };
+  const makeTd = (widthPx) => {
+    const td = document.createElement('td');
+    td.setAttribute('valign', 'top');
+    td.style.verticalAlign = 'top';
+    td.style.border = 'none';
+    td.style.padding = '0';
+    td.style.width = widthPx + 'px';
+    return td;
+  };
+  const makeSpacerTd = () => {
+    const td = makeTd(COL_SEP);
+    td.style.minWidth = COL_SEP + 'px';
+    return td;
+  };
+
+  if (gridPanel) {
+    gridPanel.style.marginBottom = COL_SEP + 'px';
+  }
+
+  const totalW = this.PRINT_WIDTH_PIXELS;
+  const outer = makeTable(totalW);
+
+  if (!printedClues2) {
+    // 2-column layout: [Grid + Col 1 | Col 2]
+    const colW = (totalW - COL_SEP) / 2;
+    const td1 = makeTd(colW);
+    if (gridPanel) td1.appendChild(gridPanel);
+    td1.appendChild(printedClues1);
+    const td2 = makeTd(colW);
+    if (cluesContainer) td2.appendChild(cluesContainer);
+    outer.tr.appendChild(td1);
+    outer.tr.appendChild(makeSpacerTd());
+    outer.tr.appendChild(td2);
+  } else {
+    // 3-column layout
+    const colW = (totalW - (2 * COL_SEP)) / 3;
+    if (printGridColumns == 2) {
+      // [Grid + nested (Col 1 | Col 2) | Col 3]
+      const leftW = (2 * colW) + COL_SEP;
+      const tdLeft = makeTd(leftW);
+      if (gridPanel) tdLeft.appendChild(gridPanel);
+      const inner = makeTable(leftW);
+      const td1 = makeTd(colW);
+      td1.appendChild(printedClues1);
+      const td2 = makeTd(colW);
+      td2.appendChild(printedClues2);
+      inner.tr.appendChild(td1);
+      inner.tr.appendChild(makeSpacerTd());
+      inner.tr.appendChild(td2);
+      tdLeft.appendChild(inner.tbl);
+      const td3 = makeTd(colW);
+      if (cluesContainer) td3.appendChild(cluesContainer);
+      outer.tr.appendChild(tdLeft);
+      outer.tr.appendChild(makeSpacerTd());
+      outer.tr.appendChild(td3);
+    } else {
+      // [Grid + Col 1 | Col 2 | Col 3]
+      const td1 = makeTd(colW);
+      if (gridPanel) td1.appendChild(gridPanel);
+      td1.appendChild(printedClues1);
+      const td2 = makeTd(colW);
+      td2.appendChild(printedClues2);
+      const td3 = makeTd(colW);
+      if (cluesContainer) td3.appendChild(cluesContainer);
+      outer.tr.appendChild(td1);
+      outer.tr.appendChild(makeSpacerTd());
+      outer.tr.appendChild(td2);
+      outer.tr.appendChild(makeSpacerTd());
+      outer.tr.appendChild(td3);
+    }
+  }
+
+  gridAndClues.style.display = 'block';
+  gridAndClues.insertAdjacentElement('afterbegin', outer.tbl);
+}
+
 Exolve.prototype.printCrosswordAsHtml = function() {
   this.closePrintHtmlModal();
   this.printAsIs = false;
@@ -10599,6 +10700,8 @@ Exolve.prototype.printCrosswordAsHtml = function() {
     gridSvgString = this.buildGridSvgString();
   }
 
+  const printGridColumns = this.printingChanges.gridColumns || 1;
+
   // Restore the live interactive puzzle immediately.
   this.handleAfterPrint();
 
@@ -10634,6 +10737,8 @@ Exolve.prototype.printCrosswordAsHtml = function() {
     css = css.replace(/\.xlv-button\s*,[\s\S]*?\.xlv-status\s*\{[^}]*\}/g, '');
     styleEl.innerHTML = css;
   }
+
+  this.convertPrintHtmlToTableLayout(clone, newPrefixDash, printGridColumns);
 
   const showModal = () => {
     const modal = document.createElement('div');
@@ -11600,7 +11705,7 @@ Exolve.prototype.printTwoColumns = function(settings) {
   printedClues1.className = 'xlv-clues xlv-clues-panel';
   let printedTable1 = this.addPrintedCluesTable(
       printedClues1, COLUMN_WIDTH, extraTableNum++);
-  this.gridcluesContainer.appendChild(printedClues1);
+  this.cluesContainer.insertAdjacentElement('beforebegin', printedClues1);
 
   this.equalizeClueWidths(COLUMN_WIDTH);
   this.printingChanges.extras.push(printedClues1);
@@ -11792,7 +11897,9 @@ Exolve.prototype.printThreeColumns = function(settings) {
   printedClues1.className = 'xlv-clues xlv-clues-panel';
   let printedTable1 = this.addPrintedCluesTable(
       printedClues1, COLUMN_WIDTH, extraTableNum++);
-  this.gridcluesContainer.appendChild(printedClues1);
+  this.cluesContainer.insertAdjacentElement('beforebegin', printedClues1);
+
+  this.printingChanges.gridColumns = settings.gridColumns;
 
   // Extra clues column in the second column.
   const printedClues2 = document.createElement("div");
@@ -11800,7 +11907,7 @@ Exolve.prototype.printThreeColumns = function(settings) {
   printedClues2.className = 'xlv-clues xlv-clues-panel';
   let printedTable2 = this.addPrintedCluesTable(
       printedClues2, COLUMN_WIDTH, extraTableNum++);
-  this.gridcluesContainer.appendChild(printedClues2);
+  this.cluesContainer.insertAdjacentElement('beforebegin', printedClues2);
 
   this.equalizeClueWidths(COLUMN_WIDTH);
   this.printingChanges.extras.push(printedClues1, printedClues2, customStyles, customStyles2);

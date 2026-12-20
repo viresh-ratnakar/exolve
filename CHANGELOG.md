@@ -1,5 +1,16 @@
 # Changelog
 
+### Minor Version: Exolve v1.75.1: December 20, 2026
+
+- Fix DOM order of clue columns in `printTwoColumns()` and
+  `printThreeColumns()` so extra clue columns (`printed-clues-1`,
+  `printed-clues-2`) precede `#<prefix>-clues` in natural reading order
+  (Across before Down).
+- In `printCrosswordAsHtml()`, replace the CSS Grid wrapper with an HTML
+  `<table>` layout (with inline styles) so multi-column layouts survive
+  copy-pasting into email clients and rich-text editors (and still fall back
+  in natural Grid → Across → Down order if flattened).
+
 ### Version: Exolve v1.75: December 19, 2026
 
 - Add a "Print crossword as HTML" button (between "Print crossword" and

@@ -349,6 +349,15 @@
             'print HTML modal respects annoMode 3 (prunes .xlv-clue-text-raw)');
           rec.check(clonedFrame.querySelectorAll('.xlv-definition').length > 0,
             'print HTML modal respects annoMode 3 (keeps .xlv-definition)');
+          const clonedGac = clonedFrame.querySelector('#' + p.prefix + '-print-html-grid-and-clues');
+          const clonedPc1 = clonedFrame.querySelector('#' + p.prefix + '-print-html-printed-clues-1');
+          const clonedClues = clonedFrame.querySelector('#' + p.prefix + '-print-html-clues');
+          if (clonedGac && clonedPc1 && clonedClues) {
+            rec.check(!!clonedGac.querySelector(':scope > table'),
+              'print HTML modal uses HTML <table> layout for multi-column grid/clues');
+            rec.check(!!(clonedPc1.compareDocumentPosition(clonedClues) & Node.DOCUMENT_POSITION_FOLLOWING),
+              'print HTML modal keeps clue columns in natural DOM order (Col 1 before last col)');
+          }
           // Ctrl-A selects only the cloned print frame, not the underlying page
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
           const sel = window.getSelection();
