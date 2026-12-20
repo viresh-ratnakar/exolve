@@ -2,7 +2,7 @@
 
 ## An Easily Configurable Interactive Crossword Solver
 
-### Version: Exolve v1.74.11, December 19, 2026
+### Version: Exolve v1.75, December 19, 2026
 
 Exolve can help you create online interactively solvable crosswords (simple
 ones with blocks and/or bars as well as those that are jumbles or are
@@ -2109,7 +2109,7 @@ Here are all the names of pieces of text that you can relabel:
 | `warnings-label` | Please fix, or use "ignore-unclued" / "ignore-enum-mismatch" [options](#exolve-option):|
 | `warnings.hover` | Issues detected: click &times; to dismiss.    |
 | `print` | Print                                                  |
-| `print.hover` | Show/hide panel for printing or creating a PDF or saving grid image to SVG file. |
+| `print.hover` | Show/hide panel for printing or creating a PDF or saving grid image to PNG/SVG file. |
 | `print-heading` | Print or create a PDF:                         |
 | `print-size` | Page size:                                        |
 | `print-grid-scale` | Force grid scale to:                        |
@@ -2161,9 +2161,9 @@ Here are all the names of pieces of text that you can relabel:
 | `print-qrcode-size`| QR code size:                               |
 | `print-url-qrcodes`| Convert Explanations URLs to QR codes   |
 | `print-url-qrcodes-heading`| Links            |
-| `print-grid-svg`| Print grid to SVG file:     |
-| `print-grid-svg-file-name`| exolve-grid.svg   |
-| `print-grid-svg-save`| Save as                |
+| `print-grid-img`| Print grid to image file:   |
+| `print-grid-img-file-name`| exolve-grid       |
+| `print-grid-img-save`| Print grid             |
 | `show-notes-seq`| Show clue-solving sequence: |
 | `show-notes-entries`| Show entered solutions: |
 | `show-notes-times`| Show clue-solving times:  |
@@ -3150,13 +3150,22 @@ with various settings for printing or creating PDFS. These include:
   can also override the call to action, which defaults to "Solve online".
   The QR code is printed to the bottom-right of the puzzle or the bottom-left.
 
-Additionally, from this panel, you have three buttons for printing:
+Additionally, from this panel, you have four buttons for printing:
 
 - You can click on a button labelled "Print crossword". This will print *only*
   the crossword. This is useful if the crossword is embedded with some
   background or other content around it. You can also print just the crossword
   using the shortcut Ctrl/Cmd-b after clicking on any light cell in the crossword
   grid.
+- You can click on a button labelled "Print crossword as HTML". This opens a
+  modal panel containing non-interactive, print-rendered HTML of the crossword
+  (respecting all printing options such as page size, auto font-size, scope,
+  inksaver, and anno printing mode) that you can select, copy, and paste into
+  docs, emails, etc. Pressing `Ctrl+A` (or `Cmd+A` on macOS) while the modal is
+  open selects only the print-formatted crossword (not the underlying page), and
+  the grid is rendered as a high-DPI PNG image so that it copies and pastes
+  cleanly into rich-text editors and emails. Click outside the panel, press the
+  `Escape` key, or click the close button (`×`) to dismiss it.
 - You can click on a button labelled "Print page". This will print the whole
   page, just like what you'll get from the browser's "print" function (which
   can be invoked with a Ctrl/Cmd-p).
@@ -3217,17 +3226,15 @@ of September, 2023.
   overflows with Firefox, try toggling to set the Firefox print setting
   "Fit to page width" instead of "Scale [100]."
 
-### Saving just the grid image to as an SVG file
+### Saving just the grid image to a PNG or SVG file
 
-At the bottom of the "Print" panel, there is a button that lets you save
-just the grid image to an SVG file. SVG is a widely supported image file
-format: most modern browsers as well as imaging applications support it.
-You can also easily convert it to the more widely used PNG format (there
-are many online tools
-[readily available](https://www.google.com/search?q=svg+to+png)).
+At the bottom of the "Print" panel, there is a "Print grid to image file:"
+control that lets you save just the grid image as a `.png` (default) or `.svg`
+file using the format dropdown next to the file name.
 
-The grid is saved along with the letters already entered (if any), to
-a file named `exolve-grid.svg`. You can also edit the file name.
+The grid is saved along with the letters already entered (if any), to a file
+named `exolve-grid.png` (or `exolve-grid.svg`). You can also edit the file
+name.
 
 Note that if there is a current clue, it will get highlighted in the
 saved image. You can avoid that by first de-selecting it (by clicking

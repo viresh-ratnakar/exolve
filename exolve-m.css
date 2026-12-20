@@ -788,3 +788,47 @@ a.xlv-link:hover {
     display: none;
   }
 }
+.xlv-print-html-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: auto;
+  padding: 24px;
+  box-sizing: border-box;
+}
+.xlv-print-html-panel {
+  background: white;
+  color: black;
+  padding: 20px;
+  border-radius: 6px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  max-width: calc(100vw - 48px);
+  overflow: auto;
+  position: relative;
+}
+.xlv-print-html-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 8px;
+  cursor: pointer;
+  background: white;
+  color: #444;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  user-select: none;
+  z-index: 1;
+}
+.xlv-print-html-close:hover {
+  background: #eee;
+  color: black;
+}

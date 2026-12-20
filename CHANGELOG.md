@@ -1,5 +1,18 @@
 # Changelog
 
+### Version: Exolve v1.75: December 19, 2026
+
+- Add a "Print crossword as HTML" button (between "Print crossword" and
+  "Print page") that renders non-interactive print-formatted HTML (respecting
+  all printing options) inside a dismissible modal panel (click outside, press
+  Escape, or click close) for easy copying and pasting into docs, emails, etc.
+  `Ctrl+A`/`Cmd+A` selects only the modal's print-formatted content, and the
+  grid SVG is rendered as a high-DPI PNG image so it pastes reliably into
+  rich-text docs and emails.
+- Replace "Print grid to SVG file:" (`printGridSvg()`) with "Print grid to
+  image file:" (`printGridImg(format)`), adding a `.png`/`.svg` format selector
+  defaulting to `.png` (while keeping `saveGridSvgFile()` for compatibility).
+
 ### Minor Version: Exolve v1.74.11: December 19, 2026
 
 - Add "Solution + concise anno + def" option to the anno printing mode menu.

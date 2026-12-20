@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.74.11, December 19, 2026';
+  this.VERSION = 'Exolve v1.75, December 19, 2026';
   this.id = '';
 
   /**
@@ -591,7 +591,7 @@ function Exolve(puzzleSpec,
         'exolve/blob/master/README.md#exolve-option">options</a>:',
     'warnings.hover': 'Issues detected: click on [&times;] to dismiss.',
     'print': 'Print',
-    'print.hover': 'Show/hide panel for printing or creating a PDF or saving grid image to SVG file.',
+    'print.hover': 'Show/hide panel for printing or creating a PDF or saving grid image to PNG/SVG file.',
     'print-heading': 'Print or create a PDF:',
     'print-size': 'Page size:',
     'print-portrait': 'Portrait',
@@ -617,6 +617,8 @@ function Exolve(puzzleSpec,
     'print-font-other': 'Other',
     'print-crossword': 'Print crossword',
     'print-crossword.hover': 'Print just this crossword, hiding any content outside it (Ctrl/Cmd-b).',
+    'print-crossword-html': 'Print crossword as HTML',
+    'print-crossword-html.hover': 'Prints non-interactive HTML that you can copy and paste into docs, emails, etc.',
     'print-page': 'Print page',
     'print-page.hover': 'Print the whole page (Ctrl/Cmd-p).',
     'print-page-wysiwyg-label': 'Print the page as-is:',
@@ -649,9 +651,9 @@ function Exolve(puzzleSpec,
     'print-qrcode-cta-label': 'Call to action',
     'print-qrcode-cta': 'Online version',
     'print-qrcode-size': 'QR code size:',
-    'print-grid-svg': 'Print grid to SVG file:',
-    'print-grid-svg-file-name': 'exolve-grid.svg',
-    'print-grid-svg-save': 'Save as',
+    'print-grid-img': 'Print grid to image file:',
+    'print-grid-img-file-name': 'exolve-grid',
+    'print-grid-img-save': 'Print grid',
     'show-notes-seq': 'Show clue-solving sequence:',
     'show-notes-entries': 'Show entered solutions:',
     'show-notes-times': 'Show clue-solving times:',
@@ -1184,6 +1186,11 @@ Exolve.prototype.init = function() {
                         title="${this.textLabels['print-crossword.hover']}">
                       ${this.textLabels['print-crossword']}
                     </button>
+                    <button id="${this.prefix}-print-crossword-html"
+                        class="xlv-small-button"
+                        title="${this.textLabels['print-crossword-html.hover']}">
+                      ${this.textLabels['print-crossword-html']}
+                    </button>
                     <button id="${this.prefix}-print-page"
                         class="xlv-small-button"
                         title="${this.textLabels['print-page.hover']}">
@@ -1201,14 +1208,18 @@ Exolve.prototype.init = function() {
                   </button>
                 </p>
                 <p>
-                  <b>${this.textLabels['print-grid-svg']}</b>
-                  <button id="${this.prefix}-print-grid-svg"
+                  <b>${this.textLabels['print-grid-img']}</b>
+                  <input class="xlv-input" id="${this.prefix}-print-grid-img-file-name"
+                      style="text-align:right"
+                      value="${this.textLabels['print-grid-img-file-name']}" size="16">
+                  </input><select id="${this.prefix}-print-grid-img-format">
+                    <option value="png" selected>.png</option>
+                    <option value="svg">.svg</option>
+                  </select>
+                  <button id="${this.prefix}-print-grid-img"
                       class="xlv-small-button">
-                    ${this.textLabels['print-grid-svg-save']}
+                    ${this.textLabels['print-grid-img-save']}
                   </button>
-                  <input class="xlv-input" id="${this.prefix}-print-grid-svg-file-name"
-                      value="${this.textLabels['print-grid-svg-file-name']}" size="20">
-                  </input>
                 </p>
               </div>
               <div id="${this.prefix}-notes-panel"
@@ -1447,6 +1458,8 @@ Exolve.prototype.init = function() {
   printPage.addEventListener('click', this.printNow.bind(this, 'page'));
   const printCrossword = document.getElementById(this.prefix + '-print-crossword');
   printCrossword.addEventListener('click', this.printNow.bind(this, 'crossword'));
+  const printCrosswordHtml = document.getElementById(this.prefix + '-print-crossword-html');
+  printCrosswordHtml.addEventListener('click', this.printCrosswordAsHtml.bind(this));
   const printWysiwyg = document.getElementById(this.prefix + '-print-wysiwyg');
   printWysiwyg.addEventListener('click', this.printNow.bind(this, 'wysiwyg'));
   this.printFontMenu = document.getElementById(this.prefix + '-print-font');
@@ -1477,8 +1490,11 @@ Exolve.prototype.init = function() {
   this.qrUrlsCheckbox.addEventListener('change', qrUrlsRefresher);
   this.qrUrlsTable = document.getElementById(this.prefix + '-url-qrcodes-table');
 
-  const printGridSvg = document.getElementById(this.prefix + '-print-grid-svg');
-  printGridSvg.addEventListener('click', this.printGridSvg.bind(this));
+  const printGridImg = document.getElementById(this.prefix + '-print-grid-img');
+  printGridImg.addEventListener('click', () => {
+    const fmt = document.getElementById(this.prefix + '-print-grid-img-format').value;
+    this.printGridImg(fmt);
+  });
 
   this.webifiButton = document.getElementById(this.prefix + '-webifi');
   this.webifiButton.style.display = 'none';
@@ -10428,6 +10444,235 @@ Exolve.prototype.printNow = function(mode) {
   this.handleAfterPrint();
 }
 
+Exolve.prototype.closePrintHtmlModal = function() {
+  if (this.printHtmlKeyHandler) {
+    document.removeEventListener('keydown', this.printHtmlKeyHandler, true);
+    this.printHtmlKeyHandler = null;
+  }
+  if (this.printHtmlModal) {
+    this.printHtmlModal.remove();
+    this.printHtmlModal = null;
+  }
+}
+
+Exolve.prototype.svgToPngCanvas = function(svgString, width, height) {
+  return new Promise((resolve, reject) => {
+    const scaleFactor = Math.max(2, Math.ceil(window.devicePixelRatio || 2));
+    const blob = new Blob([svgString], {type: 'image/svg+xml;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scaleFactor));
+        canvas.height = Math.max(1, Math.round(height * scaleFactor));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas);
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}
+
+Exolve.prototype.svgToPngDataUrl = function(svgString, width, height) {
+  return this.svgToPngCanvas(svgString, width, height)
+    .then((canvas) => canvas.toDataURL('image/png'));
+}
+
+Exolve.prototype.printCrosswordAsHtml = function() {
+  this.closePrintHtmlModal();
+  this.printAsIs = false;
+  this.printOnlyCrossword = false;
+  this.handleBeforePrint();
+
+  const htmlPrefix = this.prefix + '-print-html';
+  const clone = this.frame.cloneNode(true);
+
+  // Capture the grid's scaled print dimensions while print styles are active
+  // on this.frame.
+  const svgRect = this.svg ? this.svg.getBoundingClientRect() : null;
+  const hasVisibleGrid = !!(svgRect && svgRect.width > 0 && svgRect.height > 0 &&
+      window.getComputedStyle(this.svg).display != 'none');
+  const gridRenderW = hasVisibleGrid ? Math.round(svgRect.width) : 0;
+  const gridRenderH = hasVisibleGrid ? Math.round(svgRect.height) : 0;
+
+  // Prune elements hidden in print mode (and concise-clue spans) while print
+  // styles are active on this.frame so copy/paste only includes visible output.
+  const origElts = this.frame.querySelectorAll('*');
+  const cloneElts = clone.querySelectorAll('*');
+  const toRemove = [];
+  for (let i = 0; i < origElts.length; i++) {
+    const orig = origElts[i];
+    const cl = cloneElts[i];
+    if (orig.tagName.toUpperCase() == 'STYLE') {
+      continue;
+    }
+    if (orig.tagName.toLowerCase() == 'svg' || orig.closest('svg')) {
+      if (orig.tagName.toLowerCase() == 'svg' &&
+          window.getComputedStyle(orig).display == 'none') {
+        toRemove.push(cl);
+      }
+      continue;
+    }
+    if (orig.classList.contains('xlv-concise-clue')) {
+      toRemove.push(cl);
+      continue;
+    }
+    if (orig.classList.contains('xlv-long-clue')) {
+      cl.style.display = 'inline';
+      continue;
+    }
+    if (window.getComputedStyle(orig).display == 'none') {
+      toRemove.push(cl);
+    }
+  }
+  for (const el of toRemove) {
+    if (el.parentNode) {
+      el.parentNode.removeChild(el);
+    }
+  }
+
+  // Build the standalone grid SVG string while inksaver/print SVG state is
+  // active, but reset cell colour/nina overlays to scale=1 so their coordinates
+  // match the SVG's unscaled internal coordinate system.
+  let gridSvgString = null;
+  if (hasVisibleGrid) {
+    this.recolourCells(1);
+    this.redisplayNinas(1);
+    gridSvgString = this.buildGridSvgString();
+  }
+
+  // Restore the live interactive puzzle immediately.
+  this.handleAfterPrint();
+
+  // Rewrite IDs and <style> selectors so the cloned HTML is self-contained
+  // and does not collide with the live puzzle or leak global styles.
+  const oldPrefixDash = this.prefix + '-';
+  const newPrefixDash = htmlPrefix + '-';
+  clone.id = htmlPrefix + '-frame';
+  for (const el of clone.querySelectorAll('[id]')) {
+    if (el.id.startsWith(oldPrefixDash)) {
+      el.id = newPrefixDash + el.id.slice(oldPrefixDash.length);
+    } else if (el.id == 'shading') {
+      el.id = htmlPrefix + '-shading';
+    } else {
+      el.removeAttribute('id');
+    }
+  }
+  for (const el of clone.querySelectorAll('[style*="url(#shading)"]')) {
+    el.style.fill = `url(#${htmlPrefix}-shading)`;
+  }
+  for (const el of clone.querySelectorAll('input, textarea, select, button')) {
+    el.disabled = true;
+  }
+  for (const el of clone.querySelectorAll('.xlv-clickable')) {
+    el.classList.remove('xlv-clickable');
+  }
+  const prefixRegex = new RegExp(
+      '#' + this.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-', 'g');
+  for (const styleEl of clone.querySelectorAll('style')) {
+    let css = styleEl.innerHTML;
+    css = css.replace(prefixRegex, '#' + newPrefixDash);
+    css = css.replace(/body\s*\{[^}]*\}/g, '');
+    css = css.replace(/\.xlv-button\s*,[\s\S]*?\.xlv-status\s*\{[^}]*\}/g, '');
+    styleEl.innerHTML = css;
+  }
+
+  const showModal = () => {
+    const modal = document.createElement('div');
+    modal.className = 'xlv-print-html-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+
+    const panel = document.createElement('div');
+    panel.className = 'xlv-print-html-panel';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'xlv-print-html-close';
+    closeBtn.type = 'button';
+    closeBtn.title = 'Close (Esc)';
+    closeBtn.innerHTML = '&times;';
+    closeBtn.addEventListener('click', this.closePrintHtmlModal.bind(this));
+
+    panel.appendChild(closeBtn);
+    panel.appendChild(clone);
+    modal.appendChild(panel);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        this.closePrintHtmlModal();
+      }
+    });
+
+    this.printHtmlKeyHandler = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closePrintHtmlModal();
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey &&
+                 e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        e.stopPropagation();
+        const range = document.createRange();
+        range.selectNodeContents(clone);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    };
+    document.addEventListener('keydown', this.printHtmlKeyHandler, true);
+
+    document.body.appendChild(modal);
+    this.printHtmlModal = modal;
+  };
+
+  if (gridSvgString) {
+    return this.svgToPngDataUrl(gridSvgString, gridRenderW, gridRenderH)
+      .then((pngUrl) => {
+        const clonedSvg = clone.querySelector('#' + newPrefixDash + 'grid');
+        if (clonedSvg && clonedSvg.parentNode) {
+          const img = document.createElement('img');
+          img.src = pngUrl;
+          img.width = gridRenderW;
+          img.height = gridRenderH;
+          img.alt = 'Crossword grid';
+          img.style.display = 'block';
+          img.style.width = gridRenderW + 'px';
+          img.style.height = gridRenderH + 'px';
+          clonedSvg.parentNode.replaceChild(img, clonedSvg);
+          // Nina and colour overlays are already baked into the PNG.
+          const ninaDiv = clone.querySelector('#' + newPrefixDash + 'nina-group');
+          if (ninaDiv) ninaDiv.remove();
+          const colourDiv = clone.querySelector('#' + newPrefixDash + 'colour-group');
+          if (colourDiv) colourDiv.remove();
+          // Avoid double-scaling if printOnlyGrid transformed grid-parent.
+          const gridParent = clone.querySelector('#' + newPrefixDash + 'grid-parent');
+          if (gridParent) {
+            gridParent.style.transform = 'none';
+            gridParent.style.width = gridRenderW + 'px';
+            gridParent.style.height = gridRenderH + 'px';
+          }
+        }
+        showModal();
+      })
+      .catch(() => {
+        // Fallback: keep the inline SVG if PNG conversion fails.
+        showModal();
+      });
+  }
+  showModal();
+  return Promise.resolve();
+}
+
 Exolve.prototype.handleAfterPrint = function() {
   if (!this.printingChanges) {
     return;
@@ -11023,6 +11268,12 @@ Exolve.prototype.preprint = function(settings) {
     zoomPerc = 70;
   }
 
+  const hasPrintedPreamble = !!(this.preamble && settings.preamble);
+  const hasPrintedTitle = !!(this.title && settings.title);
+  const hasPrintedSetter = !!(this.setter && settings.setter);
+  const titleSetterMarginBottom = hasPrintedPreamble ? 0 :
+      (hasPrintedSetter ? 4 : (hasPrintedTitle ? 16 : 0));
+
   const customStyles = document.createElement('style');
   customStyles.innerHTML = `
   @page {
@@ -11041,6 +11292,9 @@ Exolve.prototype.preprint = function(settings) {
     }
     #${this.prefix}-frame {
       width: ${this.PRINT_WIDTH_PIXELS}px;
+    }
+    #${this.prefix}-frame .xlv-title-setter {
+      margin-bottom: ${titleSetterMarginBottom}px;
     }
     #${this.prefix}-frame .xlv-preamble {
       margin: 8px 0 20px;
@@ -11615,8 +11869,11 @@ Exolve.prototype.fileDownload = function(data, contentType, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-Exolve.prototype.saveGridSvgFile = function(fname) {
+Exolve.prototype.buildGridSvgString = function() {
   const clone = this.svg.cloneNode(true);
+  if (!clone.getAttribute('xmlns')) {
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  }
 
   /* Capture colours as SVG rects. Hacky. */
   for (const g of [this.ninaGroup, this.colourGroup]) {
@@ -11659,18 +11916,49 @@ Exolve.prototype.saveGridSvgFile = function(fname) {
   `;
 
   clone.insertAdjacentHTML('afterbegin', styleHeader);
-  const svgString = new XMLSerializer().serializeToString(clone);
-  this.fileDownload(svgString, 'image/svg+xml', fname);
+  return new XMLSerializer().serializeToString(clone);
 }
 
-Exolve.prototype.printGridSvg = function() {
-  const fname = document.getElementById(
-      this.prefix + '-print-grid-svg-file-name').value.trim();
+Exolve.prototype.saveGridImgFile = function(fname, format='png') {
+  const svgString = this.buildGridSvgString();
+  if (format == 'svg') {
+    this.fileDownload(svgString, 'image/svg+xml', fname);
+    return Promise.resolve();
+  }
+  const w = parseFloat(this.svg.getAttribute('width')) ||
+            this.svg.getBoundingClientRect().width;
+  const h = parseFloat(this.svg.getAttribute('height')) ||
+            this.svg.getBoundingClientRect().height;
+  return this.svgToPngCanvas(svgString, w, h).then((canvas) => {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Failed to create PNG blob'));
+          return;
+        }
+        this.fileDownload(blob, 'image/png', fname);
+        resolve();
+      }, 'image/png');
+    });
+  });
+}
+
+Exolve.prototype.saveGridSvgFile = function(fname) {
+  return this.saveGridImgFile(fname, 'svg');
+}
+
+Exolve.prototype.printGridImg = function(format='png') {
+  let fname = document.getElementById(
+      this.prefix + '-print-grid-img-file-name').value.trim();
   if (!fname) {
     alert('Please provide a non-blank file name');
     return;
   }
-  this.saveGridSvgFile(fname);
+  const ext = '.' + format;
+  if (!fname.toLowerCase().endsWith(ext)) {
+    fname += ext;
+  }
+  return this.saveGridImgFile(fname, format);
 }
 
 Exolve.prototype.javaHash = function(arr) {

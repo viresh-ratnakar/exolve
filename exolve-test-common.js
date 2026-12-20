@@ -267,7 +267,7 @@
       `no runtime errors during checks (${log.errors.join('; ')})`);
   }
 
-  function checkPrintAnnoModes(puzzles, cfg, rec) {
+  async function checkPrintAnnoModes(puzzles, cfg, rec) {
     const p = puzzles[0];
     if (!p) return;
     const select = document.getElementById(p.prefix + '-print-anno-mode');
@@ -325,6 +325,64 @@
       rec.check(!(nextSib && nextSib.tagName == 'SPAN' && nextSib.textContent == '.'),
         'handleAfterPrint() removes injected trailing period');
     }
+
+    // Exercise "Print crossword as HTML" modal
+    const htmlBtn = document.getElementById(p.prefix + '-print-crossword-html');
+    rec.check(!!htmlBtn && htmlBtn.textContent.trim() == 'Print crossword as HTML',
+      'Print crossword as HTML button exists');
+    if (htmlBtn) {
+      select.value = '3';
+      await p.printCrosswordAsHtml();
+      const modal = document.querySelector('.xlv-print-html-modal');
+      rec.check(!!modal, 'Print crossword as HTML opens modal');
+      rec.check(p.printingChanges === null, 'live puzzle restored after opening print HTML modal');
+      if (modal) {
+        const clonedFrame = modal.querySelector('#' + p.prefix + '-print-html-frame');
+        rec.check(!!clonedFrame, 'modal contains scoped print-rendered frame');
+        if (clonedFrame) {
+          const gridImg = clonedFrame.querySelector('img[alt="Crossword grid"]');
+          rec.check(!!gridImg && gridImg.src.startsWith('data:image/png;base64,'),
+            'print HTML modal renders crossword grid as PNG <img>');
+          rec.check(clonedFrame.querySelectorAll('.xlv-controls, .xlv-button').length == 0,
+            'print HTML modal strips interactive controls/buttons');
+          rec.check(clonedFrame.querySelectorAll('.xlv-clue-text-raw').length == 0,
+            'print HTML modal respects annoMode 3 (prunes .xlv-clue-text-raw)');
+          rec.check(clonedFrame.querySelectorAll('.xlv-definition').length > 0,
+            'print HTML modal respects annoMode 3 (keeps .xlv-definition)');
+          // Ctrl-A selects only the cloned print frame, not the underlying page
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+          const sel = window.getSelection();
+          rec.check(sel && sel.rangeCount == 1 && sel.getRangeAt(0).commonAncestorContainer === clonedFrame,
+            'Ctrl-A inside print HTML modal selects only cloned print content');
+          if (sel) sel.removeAllRanges();
+        }
+        // Dismiss via Escape key
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        rec.check(!document.querySelector('.xlv-print-html-modal'),
+          'Escape key dismisses print HTML modal');
+      }
+      // Open again and dismiss by clicking outside (on modal backdrop)
+      await p.printCrosswordAsHtml();
+      const modal2 = document.querySelector('.xlv-print-html-modal');
+      rec.check(!!modal2, 'Print crossword as HTML re-opens modal');
+      if (modal2) {
+        modal2.click();
+        rec.check(!document.querySelector('.xlv-print-html-modal'),
+          'clicking outside dismisses print HTML modal');
+      }
+    }
+
+    // Verify "Print grid to image file:" controls (defaulting to .png)
+    const imgBtn = document.getElementById(p.prefix + '-print-grid-img');
+    const imgFmt = document.getElementById(p.prefix + '-print-grid-img-format');
+    rec.check(!!imgBtn && !!imgFmt && imgFmt.value == 'png',
+      'Print grid to image file controls exist and default to .png');
+    if (imgFmt) {
+      const opts = Array.from(imgFmt.options).map(o => o.value);
+      rec.check(opts.includes('png') && opts.includes('svg'),
+        'Print grid image format menu offers png and svg');
+    }
+
     select.value = '0';
     p.clearAll(false);
   }
