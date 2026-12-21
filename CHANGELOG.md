@@ -1,5 +1,20 @@
 # Changelog
 
+### Minor Version: Exolve v1.75.3: December 21, 2026
+
+- Zoom out the "Print crossword as HTML" modal content to fit the screen width
+  on phones in portrait mode, while keeping the copy/close action buttons and
+  copied HTML full-size.
+
+### Minor Version: Exolve v1.75.2: December 20, 2026
+
+- Add a clipboard copy button (📋) to the left of the close button in the
+  "Print crossword as HTML" modal panel to copy the print-formatted crossword
+  HTML with one click (clearing the selection and flashing opacity briefly for
+  feedback, like "Copy notes").
+- Render the Print-as-HTML modal action buttons as a zero-height sticky overlay
+  so they do not expand margins or stretch the underlying crossword layout.
+
 ### Minor Version: Exolve v1.75.1: December 20, 2026
 
 - Fix DOM order of clue columns in `printTwoColumns()` and

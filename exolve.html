@@ -132,7 +132,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.75.2, December 20, 2026';
+  this.VERSION = 'Exolve v1.75.3, December 21, 2026';
   this.id = '';
 
   /**
@@ -10810,7 +10810,12 @@ Exolve.prototype.printCrosswordAsHtml = function() {
     actions.appendChild(copyBtn);
     actions.appendChild(closeBtn);
     panel.appendChild(actions);
-    panel.appendChild(clone);
+
+    const zoomOuter = document.createElement('div');
+    const zoomInner = document.createElement('div');
+    zoomInner.appendChild(clone);
+    zoomOuter.appendChild(zoomInner);
+    panel.appendChild(zoomOuter);
     modal.appendChild(panel);
 
     modal.addEventListener('click', (e) => {
@@ -10835,6 +10840,28 @@ Exolve.prototype.printCrosswordAsHtml = function() {
 
     document.body.appendChild(modal);
     this.printHtmlModal = modal;
+
+    // On phones in portrait mode, zoom out the rendered crossword to fit the
+    // narrow screen while keeping the action buttons and copied HTML full-size.
+    if (this.onPhone && this.getViewportHeight() > this.getViewportWidth()) {
+      modal.style.padding = '8px';
+      panel.style.padding = '10px';
+      panel.style.maxWidth = 'calc(100vw - 16px)';
+      const availW = Math.max(100, this.getViewportWidth() - 36);
+      const contentW = Math.max(clone.scrollWidth, clone.offsetWidth);
+      const contentH = Math.max(clone.scrollHeight, clone.offsetHeight);
+      // Scale zoomInner down and size zoomOuter to match the scaled bounds so
+      // there is no horizontal overflow or extra whitespace below.
+      if (contentW > availW) {
+        const scale = availW / contentW;
+        zoomInner.style.transform = `scale(${scale})`;
+        zoomInner.style.transformOrigin = 'top left';
+        zoomInner.style.width = contentW + 'px';
+        zoomOuter.style.width = Math.ceil(contentW * scale) + 'px';
+        zoomOuter.style.height = Math.ceil(contentH * scale) + 'px';
+        zoomOuter.style.overflow = 'hidden';
+      }
+    }
   };
 
   if (gridSvgString) {

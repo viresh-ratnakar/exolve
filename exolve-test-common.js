@@ -392,6 +392,31 @@
         rec.check(!document.querySelector('.xlv-print-html-modal'),
           'clicking outside dismisses print HTML modal');
       }
+      // Verify zoomed-out view on phones in portrait mode
+      const origOnPhone = p.onPhone;
+      const origGetVW = p.getViewportWidth;
+      const origGetVH = p.getViewportHeight;
+      try {
+        p.onPhone = true;
+        p.getViewportWidth = () => 390;
+        p.getViewportHeight = () => 844;
+        await p.printCrosswordAsHtml();
+        const phoneModal = document.querySelector('.xlv-print-html-modal');
+        if (phoneModal) {
+          const cf = phoneModal.querySelector('#' + p.prefix + '-print-html-frame');
+          const zoomInner = cf && cf.parentElement;
+          const zoomOuter = zoomInner && zoomInner.parentElement;
+          rec.check(!!zoomInner && zoomInner.style.transform.startsWith('scale('),
+            'phone portrait print HTML modal zooms out content');
+          rec.check(!!zoomOuter && parseFloat(zoomOuter.style.width) <= 390,
+            'phone portrait print HTML modal fits within viewport width');
+          p.closePrintHtmlModal();
+        }
+      } finally {
+        p.onPhone = origOnPhone;
+        p.getViewportWidth = origGetVW;
+        p.getViewportHeight = origGetVH;
+      }
     }
 
     // Verify "Print grid to image file:" controls (defaulting to .png)
