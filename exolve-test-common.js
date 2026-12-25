@@ -67,7 +67,7 @@
     'test-gussalufz-12-2019.html': { extra: checkPrintAnnoModes },
     'test-3d.html': { extra: checkMultiLayer },
     'test-3d-small.html': { extra: checkMultiLayer },
-    'test-3d-snake.html': { extra: checkMultiLayer },
+    'test-3d-snake.html': { extra: check3dSnake },
     'test-4d-solved.html': { extra: checkNodirClues },
     'test-alternatives.html': { extra: checkAlternatives },
     'test-completion-notice.html': { expectedPuzzles: 2, extra: checkCompletionNotice },
@@ -438,6 +438,24 @@
     for (const p of puzzles) {
       rec.check(p.layers3d > 1, `${p.id}: layers3d > 1 (got ${p.layers3d})`);
     }
+  }
+
+  function check3dSnake(puzzles, cfg, rec) {
+    checkMultiLayer(puzzles, cfg, rec);
+    const p = puzzles[0];
+    const snakeCells = p.getAllCells('A1');
+    rec.check(snakeCells.length === 20 && snakeCells.endsOnStart === true,
+              `A1 default snake has 20 cells with endsOnStart (got ${snakeCells.length}, ${snakeCells.endsOnStart})`);
+    const seqCells = p.getAllCells('A22');
+    rec.check(seqCells.length === 10,
+              `A22 countShared sequential overlap has 10 cells (got ${seqCells.length})`);
+    rec.check(p.clues['A22'].clueSpan.textContent.indexOf('+') < 0,
+              `A22 + modifier is not rendered (${p.clues['A22'].clueSpan.textContent})`);
+    const loopCells = p.getAllCells('A28');
+    rec.check(loopCells.length === 12,
+              `A28 countShared loop closure has 12 cells (got ${loopCells.length})`);
+    rec.check(p.clues['A28'].clueSpan.textContent.indexOf('+') < 0,
+              `A28 + modifier is not rendered (${p.clues['A28'].clueSpan.textContent})`);
   }
 
   function checkNodirClues(puzzles, cfg, rec) {

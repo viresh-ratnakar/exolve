@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.75.3, December 21, 2026';
+  this.VERSION = 'Exolve v1.75.4, December 24, 2026';
   this.id = '';
 
   /**
@@ -3913,7 +3913,7 @@ Exolve.prototype.findEnum = function(clueLine) {
     candidate = [start + enumLocation, start + enumEndLocation, numeric];
     start += (enumEndLocation + 1);
     cluePart = clueLine.substr(start);
-    if (cluePart.search(/[ ]*\[.*\]/) == 0) {
+    if (cluePart.search(/[*+]*[ ]*\[.*\]/) == 0) {
       return candidate;
     }
   }
@@ -3931,6 +3931,9 @@ Exolve.prototype.findEnum = function(clueLine) {
  * afterClue index after clue (excluding enum if present)
  * afterEnum index after enum (if present)
  * dontShow if enum is followed immediately by *
+ * countShared if enum is followed immediately by + (count shared cells in
+ *   linked clues twice)
+ * plusPos index of + modifier if countShared is true, else -1
  * placeholder (something like ???? ???-?'?)
  * enumStr the substring that is the enum, such as "(4-2,1)"
  * hasEmptyBracs is true if there is [] terminating the clue and not an enum
@@ -3946,6 +3949,8 @@ Exolve.prototype.parseEnum = function(clueLine) {
     afterClue: clueLine.length,
     afterEnum: clueLine.length,
     dontShow: false,
+    countShared: false,
+    plusPos: -1,
     placeholder: '',
     enumStr: '',
     hasEmptyBracs: false,
@@ -3965,11 +3970,24 @@ Exolve.prototype.parseEnum = function(clueLine) {
   const isNumeric = foundEnum[2];
   parse.enumStr = clueLine.substring(enumLocation, enumEndLocation + 1);
   parse.afterClue = enumLocation;
-  if (clueLine.charAt(enumEndLocation + 1) == '*') {
-    parse.afterEnum = enumEndLocation + 2;
-    parse.dontShow = true;
+  let afterEnum = enumEndLocation + 1;
+  while (afterEnum < clueLine.length) {
+    const c = clueLine.charAt(afterEnum);
+    if (c == '*' && !parse.dontShow) {
+      parse.dontShow = true;
+      afterEnum++;
+    } else if (c == '+' && !parse.countShared) {
+      parse.countShared = true;
+      parse.plusPos = afterEnum;
+      afterEnum++;
+    } else {
+      break;
+    }
+  }
+  if (parse.dontShow) {
+    parse.afterEnum = afterEnum;
   } else {
-    parse.afterEnum = this.adjustAfterEnum(clueLine, enumEndLocation + 1);
+    parse.afterEnum = this.adjustAfterEnum(clueLine, afterEnum);
   }
   if (!isNumeric) {
     /* Salvage an enumLen from cases like (6, 2 words) and (5 letters) */
@@ -4594,7 +4612,7 @@ Exolve.prototype.setClueCellsDgmless = function(clue) {
 // of lists of individual segments of length > 1 (returned as
 // parse.segments, used to "reveal this" when only a segment is active
 // while usingGnav).
-Exolve.prototype.parseCellsOfOrphan = function(s) {
+Exolve.prototype.parseCellsOfOrphan = function(s, countShared=false) {
   const segments = [];
   let cells = [];
   const cellsOrClues = s.trim().split(' ');
@@ -4612,7 +4630,7 @@ Exolve.prototype.parseCellsOfOrphan = function(s) {
       if (theClue.cells.length > 1) {
         const clueCells = theClue.cells;
         segments.push(clueCells);
-        if (lastCell &&
+        if (!countShared && lastCell &&
             lastCell[0] == clueCells[0][0] &&
             lastCell[1] == clueCells[0][1]) {
           // Do not add duplicated cell from sequence
@@ -4644,6 +4662,7 @@ Exolve.prototype.getAllCells = function(ci, clues=null) {
   if (theClue.parentClueIndex) {
     return [];
   }
+  const countShared = theClue.enumParse && theClue.enumParse.countShared;
   const clueIndices = this.getLinkedClues(ci, clues);
   const cells = [];
   for (const clueIndex of clueIndices) {
@@ -4653,7 +4672,8 @@ Exolve.prototype.getAllCells = function(ci, clues=null) {
         cells.push(rowcol);
       }
     } else {
-      for (let i = chClue.linkedOffset; i < chClue.cells.length; i++) {
+      const start = countShared ? 0 : chClue.linkedOffset;
+      for (let i = start; i < chClue.cells.length; i++) {
         cells.push(chClue.cells[i]);
       }
     }
@@ -4663,8 +4683,10 @@ Exolve.prototype.getAllCells = function(ci, clues=null) {
   if (last > 0 &&
       cells[0][0] == cells[last][0] &&
       cells[0][1] == cells[last][1]) {
-    cells.pop();
-    cells.endsOnStart = true;
+    if (!countShared) {
+      cells.pop();
+      cells.endsOnStart = true;
+    }
   }
   return cells;
 }
@@ -4748,7 +4770,8 @@ Exolve.prototype.parseAnno = function(anno, clueIndex) {
       break;
     }
     let inBrac = anno.substring(1, indexOfBrac).trim();
-    let cellsOfOrphan = this.parseCellsOfOrphan(inBrac);
+    let cellsOfOrphan = this.parseCellsOfOrphan(
+        inBrac, theClue.enumParse && theClue.enumParse.countShared);
     if (!theClue.cellsOfOrphan &&
         cellsOfOrphan && cellsOfOrphan.cells.length > 0) {
       theClue.cellsOfOrphan = cellsOfOrphan.cells;
@@ -5175,20 +5198,20 @@ Exolve.prototype.processClueChildren = function() {
            clue.hyphenAfter[hyphenIndex] < prevLen) {
       hyphenIndex++;
     }
+    const countShared = clue.enumParse && clue.enumParse.countShared;
     for (const childIndex of clue.childrenClueIndices) {
       const childClue = this.clues[childIndex];
-      const childLen = childClue.cells.length - childClue.linkedOffset;
+      const childOffset = countShared ? 0 : childClue.linkedOffset;
+      const childLen = childClue.cells.length - childOffset;
       while (wordEndIndex < clue.wordEndAfter.length &&
              clue.wordEndAfter[wordEndIndex] < prevLen + childLen) {
-        const pos = clue.wordEndAfter[wordEndIndex] - prevLen +
-                    childClue.linkedOffset;
+        const pos = clue.wordEndAfter[wordEndIndex] - prevLen + childOffset;
         childClue.wordEndAfter.push(pos);
         wordEndIndex++;
       }
       while (hyphenIndex < clue.hyphenAfter.length &&
              clue.hyphenAfter[hyphenIndex] < prevLen + childLen) {
-        const pos = clue.hyphenAfter[hyphenIndex] - prevLen +
-                    childClue.linkedOffset;
+        const pos = clue.hyphenAfter[hyphenIndex] - prevLen + childOffset;
         childClue.hyphenAfter.push(pos);
         hyphenIndex++;
       }
@@ -5369,7 +5392,12 @@ Exolve.prototype.formatClue = function(
   if (enumPart.dontShow && !forExolve) {
     return clue.substr(0, enumPart.afterClue).trim();
   }
-  return clue.substr(0, enumPart.afterEnum).trim();
+  let formatted = clue.substr(0, enumPart.afterEnum).trim();
+  if (!forExolve && enumPart.plusPos >= 0) {
+    formatted = formatted.substr(0, enumPart.plusPos) +
+                formatted.substr(enumPart.plusPos + 1);
+  }
+  return formatted;
 }
 
 Exolve.prototype.rcValid = function(r, c) {
@@ -5873,11 +5901,14 @@ Exolve.prototype.renderAnnoSpan = function(anno) {
 
 Exolve.prototype.renderClueSpan = function(clue, elt, inCurrClue=false) {
   let clueText = clue.clue.trim();
-  if (clueText.endsWith('*')) {
+  if (clueText.indexOf('*') >= 0 || clueText.indexOf('+') >= 0) {
     /** reparse for enum, as exet modifies clue before calling this */
     const enumParse = this.parseEnum(clueText);
     if (enumParse.dontShow) {
       clueText = clueText.substr(0, enumParse.afterClue).trim();
+    } else if (enumParse.plusPos >= 0) {
+      clueText = clueText.substr(0, enumParse.plusPos) +
+                 clueText.substr(enumParse.plusPos + 1);
     }
   }
   if (inCurrClue) {

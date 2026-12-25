@@ -2,7 +2,7 @@
 
 ## An Easily Configurable Interactive Crossword Solver
 
-### Version: Exolve v1.75.3, December 21, 2026
+### Version: Exolve v1.75.4, December 24, 2026
 
 Exolve can help you create online interactively solvable crosswords (simple
 ones with blocks and/or bars as well as those that are jumbles or are
@@ -950,6 +950,12 @@ Further, the interface lets you type letters in a loop along the sequence (as
 that seems to be the fun thing to do for this corner case). For backspacing
 (when erasing) cells in such a snake-swallowing-its-own-head loopy linked
 group, the interface stops the backspacing at the first cell.
+
+If you *do* want shared cells in a linked clue (either from sequential overlap
+or from looping back to the starting cell) to be counted twice in the combined
+enumeration and solution, append a `+` immediately after the enum (e.g.,
+`5, 1d Little monarchs (5,5)+`). The `+` is not displayed to the solver (and
+can be combined with `*` if you also want to hide the enum).
 
 The child clue itself should *not* have an enum specified (if it does, Exolve
 will assume that the other direction is intended, as long as no direction

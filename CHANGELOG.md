@@ -1,5 +1,14 @@
 # Changelog
 
+### Minor Version: Exolve v1.75.4: December 24, 2026
+
+- Support appending `+` immediately after a clue's enum (e.g., `(5,5)+`) to
+  count shared cells twice in linked clues (both when a linked clue loops back
+  to its starting cell and when one linked light ends on the same cell where
+  the next starts), so the combined enumeration, word-end/hyphen markers, and
+  displayed solution include the shared letter in both constituent lights. The
+  `+` modifier is not rendered to solvers (and can be combined with `*`).
+
 ### Minor Version: Exolve v1.75.3: December 21, 2026
 
 - Zoom out the "Print crossword as HTML" modal content to fit the screen width
